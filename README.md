@@ -16,3 +16,20 @@ print(result.text)
 ```
 
 Use `language="vie+eng"` with the corresponding Tesseract language data installed. Each region is a recognized word. Set `executable` to use a specific Tesseract binary and `timeout` to limit execution time.
+
+## PaddleOCR
+
+Install `pip install -e './ocr_local_lib[paddle]'` and see the PaddlePaddle installation instructions for the appropriate CPU or GPU runtime. This adapter targets PaddleOCR 3.x:
+
+```python
+from eke_ocr_local.paddle import PaddleOCRProvider
+
+result = PaddleOCRProvider(language="en", device="cpu").recognize("page.png")
+print(result.text)
+```
+
+PaddleOCR may download model files on first use. For an offline deployment, supply local model directories through PaddleOCR's initialization options and provision the models in advance. Each region is a recognized text line. The engine is initialized on first use and reused by the provider instance.
+
+## Custom and ONNX/TensorRT models
+
+Implement `OCRProvider.recognize()` and return an `OCRResult` with `TextRegion` values. ONNX and TensorRT models have model-specific preprocessing, output decoding and vocabularies; they require an adapter for the chosen model and are not generic OCR engines included here. No core, SDK, REST or MCP integration is included yet.
