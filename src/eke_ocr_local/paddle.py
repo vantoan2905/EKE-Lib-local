@@ -1,5 +1,6 @@
 """Adapter for PaddleOCR 3.x's prediction API."""
 from pathlib import Path
+from threading import Lock
 
 from ._input import image_path
 from .errors import OCRError, ProviderUnavailableError
@@ -7,12 +8,23 @@ from .models import OCRResult, TextRegion
 
 
 class PaddleOCRProvider:
+    """Thread-safe: one engine is created per instance, and calls on it are serialized.
+
+    PaddlePaddle predictors are not documented as safe for concurrent use. For
+    parallel OCR, use one provider instance per worker.
+    """
+
     def __init__(self, *, language: str = "en", device: str = "cpu", **options: object):
         self.language, self.device, self.options = language, device, options
         self._engine = None
+        self._lock = Lock()
 
     def recognize(self, image: str | Path) -> OCRResult:
         path = image_path(image)
+        with self._lock:
+            return self._recognize(path)
+
+    def _recognize(self, path: Path) -> OCRResult:
         if self._engine is None:
             try:
                 from paddleocr import PaddleOCR
