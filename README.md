@@ -4,9 +4,32 @@ A standalone Python library for local image OCR. Providers implement `OCRProvide
 
 Requires Python 3.12 or later. Results contain text regions, optional confidence in the range 0–1 and polygons in image pixel coordinates. This package handles local image files; document conversion, routing and privacy policy belong to higher layers.
 
+## Install with pip
+
+From the EKE-Ops workspace, use Python 3.12 or later in a virtual environment:
+
+```bash
+python -m pip install ./EKE-Lib-local
+```
+
+From inside the library repository, use `python -m pip install .`. For
+development, use `python -m pip install -e ".[test]"` and run
+`python -m pytest`. The distribution name is `eke-ocr-local` and the Python
+import name is `eke_ocr_local`.
+
+To distribute a wheel internally, run these commands from the library repository
+and copy the resulting `.whl` file to the target environment:
+
+```bash
+python -m pip wheel --no-deps --wheel-dir dist .
+```
+
+Install the wheel on the target with `python -m pip install /path/to/package.whl`,
+using the actual wheel filename.
+
 ## Tesseract
 
-Install the Tesseract executable and the language data you need separately, then install this package with `pip install -e ./ocr_local_lib`. For example:
+Install the Tesseract executable and the language data you need on the host. Then use the installed Python adapter:
 
 ```python
 from eke_ocr_local.tesseract import TesseractProvider
@@ -19,7 +42,7 @@ Use `language="vie+eng"` with the corresponding Tesseract language data installe
 
 ## PaddleOCR
 
-Install `pip install -e './ocr_local_lib[paddle]'` and see the PaddlePaddle installation instructions for the appropriate CPU or GPU runtime. This adapter targets PaddleOCR 3.x:
+From the library repository, run `python -m pip install '.[paddle]'` and see the PaddlePaddle installation instructions for the appropriate CPU or GPU runtime. This adapter targets PaddleOCR 3.x:
 
 ```python
 from eke_ocr_local.paddle import PaddleOCRProvider
