@@ -1,6 +1,7 @@
 """Shared Markdown and JSON views of local OCR results."""
 from dataclasses import dataclass, field
 
+from .markdown_location import MarkdownLocation
 from .text_region import TextRegion
 
 
@@ -34,6 +35,7 @@ class OCRResult:
     metadata: dict[str, object] = field(default_factory=dict)
     markdown: str | None = field(default=None, kw_only=True, repr=False)
     images: dict[str, object] = field(default_factory=dict, kw_only=True, repr=False)
+    source_locations: tuple[MarkdownLocation, ...] = field(default=(), kw_only=True, repr=False)
 
     @property
     def text(self) -> str:
@@ -61,6 +63,7 @@ class OCRResult:
             regions.append(item)
         return {
             "provider": self.provider,
+            "markdown": self.md,
             "text": self.text,
             "regions": regions,
             "metadata": dict(self.metadata),

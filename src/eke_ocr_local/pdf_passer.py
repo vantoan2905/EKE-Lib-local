@@ -49,6 +49,7 @@ class PDFPasser:
 
             metadata = rendered.model_dump(mode="json", include={"metadata"})["metadata"]
             metadata["image_names"] = list(rendered.images)
+            metadata["pages"] = len(document.pages)
             return OCRResult(
                 "marker",
                 tuple(regions),

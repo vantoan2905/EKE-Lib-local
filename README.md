@@ -43,7 +43,7 @@ Path("document.json").write_text(
 )
 ```
 
-The JSON object contains `provider`, `text`, `regions` and `metadata`. Each region
+The JSON object contains the same `markdown` as `result.md` plus `provider`, `text`, `regions`, and `metadata`. Each region
 has text, a confidence score from 0 to 1 when available, and polygon coordinates.
 Image coordinates are in pixels. PDF regions use Marker page coordinates and
 include a zero-based `page_id`. The plain text follows the provider's region order.

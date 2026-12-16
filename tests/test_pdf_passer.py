@@ -41,8 +41,10 @@ def test_pdf_returns_both_views_from_one_document(tmp_path, monkeypatch):
     assert result.images == rendered.images
     payload = json.loads(json.dumps(result.json, allow_nan=False))
     assert payload["provider"] == "marker"
+    assert payload["markdown"] == result.md
     assert payload["text"] == "Mục 1\nNội dung"
     assert payload["metadata"]["image_names"] == ["figure.png"]
+    assert payload["metadata"]["pages"] == 2
     assert [item["page_id"] for item in payload["regions"]] == [0, 1]
     assert payload["regions"][0]["polygon"] == polygon
     converter.build_document.assert_called_once_with(str(path))

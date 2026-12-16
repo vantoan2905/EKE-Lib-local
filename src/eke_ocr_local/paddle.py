@@ -31,7 +31,10 @@ class PaddleOCRProvider:
             except ImportError as exc:
                 raise ProviderUnavailableError("Install eke-ocr-local[paddle] to use PaddleOCR") from exc
             try:
-                self._engine = PaddleOCR(lang=self.language, device=self.device, **self.options)
+                options = dict(self.options)
+                if self.device == "cpu":
+                    options.setdefault("enable_mkldnn", False)
+                self._engine = PaddleOCR(lang=self.language, device=self.device, **options)
             except Exception as exc:
                 raise OCRError("Could not initialize PaddleOCR") from exc
         try:
