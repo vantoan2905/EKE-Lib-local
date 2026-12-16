@@ -1,5 +1,8 @@
 import json
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from time import sleep
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -82,3 +85,32 @@ def test_paddle_preserves_text_without_coordinates(tmp_path):
     result = provider.recognize(image)
     assert result.md == ""
     assert result.json["regions"] == []
+
+
+def test_paddle_is_safe_with_concurrent_threads(tmp_path, monkeypatch):
+    image = tmp_path / "page.png"
+    image.touch()
+    created, state = [], {"active": 0, "peak": 0}
+    guard = threading.Lock()
+    class Engine:
+        def __init__(self, **kwargs):
+            sleep(0.05)  # widen the window in which a second engine could be created
+            created.append(kwargs)
+        def predict(self, path):
+            with guard:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+            sleep(0.02)
+            with guard:
+                state["active"] -= 1
+            return [{"rec_texts": ["Hello"], "rec_scores": [0.9], "rec_polys": [[[1, 2], [3, 2], [3, 4], [1, 4]]]}]
+    monkeypatch.setitem(sys.modules, "paddleocr", SimpleNamespace(PaddleOCR=Engine))
+    provider = PaddleOCRProvider()
+    barrier = threading.Barrier(8)
+    def call(_):
+        barrier.wait()
+        return provider.recognize(image).text
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(call, range(8))) == ["Hello"] * 8
+    assert len(created) == 1
+    assert state["peak"] == 1

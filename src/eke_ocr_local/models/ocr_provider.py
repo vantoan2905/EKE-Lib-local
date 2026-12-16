@@ -1,3 +1,4 @@
+"""Contract that every OCR provider implements."""
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 

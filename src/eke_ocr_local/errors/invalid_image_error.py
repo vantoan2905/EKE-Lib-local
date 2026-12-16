@@ -1,3 +1,4 @@
+"""Error raised for an invalid input image path."""
 from .ocr_error import OCRError
 
 

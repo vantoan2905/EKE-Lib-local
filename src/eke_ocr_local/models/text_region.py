@@ -1,3 +1,4 @@
+"""One recognized region in image or PDF page coordinates."""
 from dataclasses import dataclass
 
 Point = tuple[float, float]
