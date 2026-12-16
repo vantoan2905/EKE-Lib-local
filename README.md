@@ -92,3 +92,41 @@ Implement `OCRProvider.recognize()` and return an `OCRResult` with `TextRegion`
 values and JSON-compatible metadata. Pass `markdown=` to supply native Markdown.
 Otherwise the library formats lines using region positions. ONNX and TensorRT
 models need an adapter for their preprocessing, output decoding and vocabulary.
+
+## MinerU GPU OCR
+
+The `eke_ocr_local.mineru` module runs MinerU Basic locally on an NVIDIA GPU.
+On Linux x86-64 the GPU extra selects PyTorch with CUDA 12.8. From this directory,
+install the extra and prepare the model cache once:
+
+```bash
+export UV_PROJECT_ENVIRONMENT=.venv-mineru
+export MINERU_HOME="$HOME/.cache/eke-mineru"
+uv sync --locked --python 3.12 --extra mineru-gpu
+uv run --locked --extra mineru-gpu mineru-models-download --tier basic --small-backend torch
+```
+
+Run this example as a Python script. The main guard allows MinerU to launch its
+page-rendering worker processes.
+
+```python
+from eke_ocr_local.mineru import MinerUProvider
+
+if __name__ == "__main__":
+    result = MinerUProvider(device="cuda").recognize("document.pdf")
+    print(result.md)
+    print(result.json)
+```
+
+The provider accepts PDFs and document images. The JSON includes the page count,
+device, and text regions with zero-based page IDs. Markdown preserves the layout
+from MinerU. Applications using EKE-Core or EKE-Skd can select the installed
+provider with `OCRConfig(provider="mineru", device="cuda")`.
+
+To use the same module from a GPU-enabled container, start the API with the
+`EKE-Server/compose.gpu.yaml` override. The image includes the local library and
+CUDA dependencies. From EKE-Server, check the container with:
+
+```bash
+docker compose -f compose.yaml -f compose.gpu.yaml run --rm --no-deps api python -c "import torch; from eke_ocr_local.mineru import MinerUProvider; print(torch.cuda.get_device_name(), MinerUProvider().device)"
+```
