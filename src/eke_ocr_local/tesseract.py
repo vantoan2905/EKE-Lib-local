@@ -32,6 +32,8 @@ class TesseractProvider:
         if process.returncode:
             raise OCRError(f"Tesseract failed: {process.stderr.strip()}")
         regions = []
+        markdown = []
+        previous_line = None
         try:
             for row in csv.DictReader(io.StringIO(process.stdout), delimiter="\t"):
                 text = row["text"].strip()
@@ -41,6 +43,18 @@ class TesseractProvider:
                 x, y, w, h = (int(row[key]) for key in ("left", "top", "width", "height"))
                 regions.append(TextRegion(text, confidence / 100 if confidence >= 0 else None,
                                           ((x, y), (x + w, y), (x + w, y + h), (x, y + h))))
+                line = tuple(row.get(key) for key in ("page_num", "block_num", "par_num", "line_num"))
+                if previous_line is not None:
+                    if line == previous_line:
+                        markdown.append(" ")
+                    elif line[:3] == previous_line[:3]:
+                        markdown.append("\n")
+                    else:
+                        markdown.append("\n\n")
+                markdown.append(text)
+                previous_line = line
         except (KeyError, ValueError, TypeError) as exc:
             raise OCRError("Tesseract returned invalid TSV output") from exc
-        return OCRResult("tesseract", tuple(regions), {"language": self.language})
+        return OCRResult(
+            "tesseract", tuple(regions), {"language": self.language}, markdown="".join(markdown)
+        )

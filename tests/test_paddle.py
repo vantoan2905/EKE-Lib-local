@@ -1,5 +1,7 @@
+import json
 import sys
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -36,3 +38,47 @@ def test_paddle_rejects_mismatched_results(tmp_path, monkeypatch):
     provider._engine = engine
     with pytest.raises(OCRError):
         provider.recognize(image)
+
+
+def test_paddle_markdown_and_json_share_one_prediction(tmp_path):
+    image = tmp_path / "page.png"
+    image.touch()
+    provider = PaddleOCRProvider(language="vi")
+    provider._engine = Mock()
+    provider._engine.predict.return_value = [{
+        "rec_texts": ["Đoạn sau", "Dòng đầu", "Dòng kế"],
+        "rec_scores": [0.9, 0.8, 0.7],
+        "rec_polys": [
+            [[0, 50], [50, 50], [50, 60], [0, 60]],
+            [[0, 0], [50, 0], [50, 10], [0, 10]],
+            [[0, 12], [50, 12], [50, 22], [0, 22]],
+        ],
+    }]
+
+    result = provider.recognize(image)
+    assert result.md == "Dòng đầu\nDòng kế\n\nĐoạn sau"
+    assert provider.to_markdown(result) == result.md
+    assert result.json["text"] == result.text == "Đoạn sau\nDòng đầu\nDòng kế"
+    assert result.json["metadata"] == {"language": "vi"}
+    assert result.json["regions"][0] == {
+        "text": "Đoạn sau",
+        "confidence": 0.9,
+        "polygon": [[0, 50], [50, 50], [50, 60], [0, 60]],
+    }
+    assert json.loads(json.dumps(result.json, allow_nan=False)) == result.json
+    provider._engine.predict.assert_called_once_with(str(image))
+
+
+def test_paddle_preserves_text_without_coordinates(tmp_path):
+    image = tmp_path / "page.png"
+    image.touch()
+    provider = PaddleOCRProvider()
+    provider._engine = Mock()
+    provider._engine.predict.return_value = [
+        {"rec_texts": ["Xin chào"], "rec_scores": [0.9], "rec_polys": [[]]}
+    ]
+    assert provider.extract_markdown(image) == "Xin chào"
+    provider._engine.predict.return_value = []
+    result = provider.recognize(image)
+    assert result.md == ""
+    assert result.json["regions"] == []

@@ -1,8 +1,6 @@
 # Local OCR library
 
-A standalone Python library for local image OCR. Providers implement `OCRProvider` and return `OCRResult`, allowing OCR core to integrate them without a dependency on an API service.
-
-Requires Python 3.12 or later. Results contain text regions, optional confidence in the range 0–1 and polygons in image pixel coordinates. This package handles local image files; document conversion, routing and privacy policy belong to higher layers.
+A Python 3.12+ library for local image OCR and PDF extraction. PaddleOCR, Tesseract and Marker return an `OCRResult` with Markdown and JSON views of the same recognition run.
 
 ## Install with pip
 
@@ -27,6 +25,35 @@ python -m pip wheel --no-deps --wheel-dir dist .
 Install the wheel on the target with `python -m pip install /path/to/package.whl`,
 using the actual wheel filename.
 
+## Markdown and JSON
+
+Use `result.md` for Markdown and `result.json` for a JSON-compatible Python dictionary.
+Reading both properties runs recognition only once.
+
+```python
+import json
+from pathlib import Path
+
+from eke_ocr_local.pdf_passer import PDFPasser
+
+result = PDFPasser("document.pdf").extract_text()
+Path("document.md").write_text(result.md, encoding="utf-8")
+Path("document.json").write_text(
+    json.dumps(result.json, ensure_ascii=False, indent=2), encoding="utf-8"
+)
+```
+
+The JSON object contains `provider`, `text`, `regions` and `metadata`. Each region
+has text, a confidence score from 0 to 1 when available, and polygon coordinates.
+Image coordinates are in pixels. PDF regions use Marker page coordinates and
+include a zero-based `page_id`. The plain text follows the provider's region order.
+
+`PDFPasser.extract_text()` now returns an `OCRResult`. To migrate from tuple
+unpacking, use `result.md` and `result.images`. Marker loads on first use and
+may download model files. Embedded images stay in `result.images`, keyed by
+the filenames referenced in Markdown. Save them alongside the Markdown file
+to display them. JSON includes the filenames in `metadata.image_names`.
+
 ## Tesseract
 
 Install the Tesseract executable and the language data you need on the host. Then use the installed Python adapter:
@@ -35,7 +62,8 @@ Install the Tesseract executable and the language data you need on the host. The
 from eke_ocr_local.tesseract import TesseractProvider
 
 result = TesseractProvider(language="eng").recognize("page.png")
-print(result.text)
+print(result.md)
+print(result.json["regions"])
 ```
 
 Use `language="vie+eng"` with the corresponding Tesseract language data installed. Each region is a recognized word. Set `executable` to use a specific Tesseract binary and `timeout` to limit execution time.
@@ -48,11 +76,19 @@ From the library repository, run `python -m pip install '.[paddle]'` and see the
 from eke_ocr_local.paddle import PaddleOCRProvider
 
 result = PaddleOCRProvider(language="en", device="cpu").recognize("page.png")
-print(result.text)
+print(result.md)
+print(result.json["regions"])
 ```
 
 PaddleOCR may download model files on first use. For an offline deployment, supply local model directories through PaddleOCR's initialization options and provision the models in advance. Each region is a recognized text line. The engine is initialized on first use and reused by the provider instance.
 
 ## Custom and ONNX/TensorRT models
 
-Implement `OCRProvider.recognize()` and return an `OCRResult` with `TextRegion` values. ONNX and TensorRT models have model-specific preprocessing, output decoding and vocabularies; they require an adapter for the chosen model and are not generic OCR engines included here. No core, SDK, REST or MCP integration is included yet.
+Import `OCRProvider`, `OCRResult` and `TextRegion` from `eke_ocr_local.models`
+and exceptions from `eke_ocr_local.errors`. Each class lives in its own module.
+The package root also exports these classes.
+
+Implement `OCRProvider.recognize()` and return an `OCRResult` with `TextRegion`
+values and JSON-compatible metadata. Pass `markdown=` to supply native Markdown.
+Otherwise the library formats lines using region positions. ONNX and TensorRT
+models need an adapter for their preprocessing, output decoding and vocabulary.
